@@ -2,7 +2,7 @@
 import React, { useState, useEffect } from 'react';
 import { Grade, MathTopic, AdminWorksheet } from '../types';
 import { GRADE_TOPICS } from '../constants';
-import { ChevronRight, FileText, ExternalLink, Download, FileType } from 'lucide-react';
+import { ChevronRight, FileText, ExternalLink, Download, FileType, Search } from 'lucide-react';
 
 interface TopicDetailProps {
   grade: Grade;
@@ -29,10 +29,15 @@ const TopicDetail: React.FC<TopicDetailProps> = ({
   useEffect(() => {
     const saved = localStorage.getItem('mathmagic_uploaded_worksheets');
     if (saved) {
-      const all: AdminWorksheet[] = JSON.parse(saved);
-      // Filter for this specific grade and topic
-      const filtered = all.filter(w => w.grade === grade && w.topicId === topic.id);
-      setAvailablePDFs(filtered);
+      try {
+        const all: AdminWorksheet[] = JSON.parse(saved);
+        // Filter for this specific grade and topic
+        const filtered = all.filter(w => Number(w.grade) === Number(grade) && w.topicId === topic.id);
+        setAvailablePDFs(filtered);
+      } catch (e) {
+        console.error("Failed to load worksheets", e);
+        setAvailablePDFs([]);
+      }
     } else {
       setAvailablePDFs([]);
     }
@@ -46,6 +51,11 @@ const TopicDetail: React.FC<TopicDetailProps> = ({
     link.click();
     document.body.removeChild(link);
   };
+
+  // Filter for similar topics in the same grade
+  const similarTopics = currentTopics
+    .filter(t => t.id !== topic.id)
+    .slice(0, 3);
 
   return (
     <div className="flex flex-col lg:flex-row gap-8 animate-in fade-in duration-500">
@@ -146,7 +156,6 @@ const TopicDetail: React.FC<TopicDetailProps> = ({
             {/* Preview Box */}
             <div className={`w-full md:w-3/4 border-4 p-2 rounded-lg relative group ${activeTab === 'uploaded' ? 'border-[#004e6d]' : 'border-[#00778b]'}`}>
               <div className="bg-white p-4 h-[500px] border border-slate-100 overflow-hidden relative shadow-inner">
-                 {/* Preview Image or Mock Content Lines - Headings Removed as per request */}
                  <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
                     {activeTab === 'uploaded' && availablePDFs.length > 0 && availablePDFs[0].previewUrl ? (
                       <div className="w-full h-full p-4 flex items-center justify-center">
@@ -173,8 +182,9 @@ const TopicDetail: React.FC<TopicDetailProps> = ({
                    {activeTab === 'uploaded' ? (
                      availablePDFs.length === 0 && (
                        <div className="bg-white/80 p-8 rounded-3xl text-center shadow-xl border border-slate-200 backdrop-blur-sm relative z-20">
-                          <p className="text-slate-500 font-bold mb-4">No PDFs uploaded for this topic yet.</p>
-                          <p className="text-xs text-slate-400">Visit the Admin Panel to add resources.</p>
+                          <Search className="w-12 h-12 text-slate-200 mx-auto mb-4" />
+                          <p className="text-slate-500 font-bold mb-2">No PDFs uploaded for this topic yet.</p>
+                          <p className="text-xs text-slate-400">Please try the AI Generated version or visit Admin to add resources.</p>
                        </div>
                      )
                    ) : (
@@ -206,12 +216,12 @@ const TopicDetail: React.FC<TopicDetailProps> = ({
                         className="w-full bg-[#00778b] hover:bg-[#005e6e] py-3 px-4 rounded-lg font-bold text-center transition-all shadow-sm active:scale-95 text-white truncate text-sm"
                         title={pdf.title}
                       >
-                        Worksheet #{idx + 1}
+                        {pdf.title}
                       </button>
                     ))
                   ) : (
                     <div className="p-4 bg-slate-50 rounded-lg text-center text-xs text-slate-400 border border-dashed border-slate-200">
-                      Empty Folder
+                      Check AI Tab
                     </div>
                   )}
                  </>
@@ -227,17 +237,30 @@ const TopicDetail: React.FC<TopicDetailProps> = ({
                  ))
                )}
                
-               <button className="w-full bg-[#6a549d] hover:bg-[#584683] text-white py-3 px-4 rounded-lg font-bold text-center transition-colors shadow-sm text-sm">
-                 {activeTab === 'uploaded' ? 'Get 5 More' : 'Get 5 More'}
+               <button 
+                onClick={() => onGenerateWorksheet(Math.floor(Math.random() * 10) + 10)}
+                className="w-full bg-[#6a549d] hover:bg-[#584683] text-white py-3 px-4 rounded-lg font-bold text-center transition-colors shadow-sm text-sm"
+               >
+                 Fresh Questions
                </button>
 
-               <div className="mt-8 p-4 bg-slate-50 rounded-xl border border-slate-100">
-                 <h4 className="font-black text-slate-800 mb-4 text-[10px] uppercase tracking-wider">SIMILAR TOPICS:</h4>
-                 <ul className="space-y-3 text-[#004e6d] font-bold text-xs">
-                   <li><a href="#" className="hover:text-blue-600 flex items-center justify-between underline decoration-1 underline-offset-4">Sums under 100 <ExternalLink className="w-3 h-3 ml-1"/></a></li>
-                   <li><a href="#" className="hover:text-blue-600 flex items-center justify-between underline decoration-1 underline-offset-4">Word problems <ExternalLink className="w-3 h-3 ml-1"/></a></li>
-                 </ul>
-               </div>
+               {similarTopics.length > 0 && (
+                 <div className="mt-8 p-4 bg-slate-50 rounded-xl border border-slate-100">
+                   <h4 className="font-black text-slate-800 mb-4 text-[10px] uppercase tracking-wider">SIMILAR TOPICS:</h4>
+                   <ul className="space-y-3 text-[#004e6d] font-bold text-xs">
+                     {similarTopics.map(st => (
+                       <li key={st.id}>
+                         <button 
+                           onClick={() => onSelectTopic(st)}
+                           className="w-full hover:text-blue-600 flex items-center justify-between underline decoration-1 underline-offset-4 text-left"
+                         >
+                           {st.name} <ExternalLink className="w-3 h-3 ml-1 flex-shrink-0"/>
+                         </button>
+                       </li>
+                     ))}
+                   </ul>
+                 </div>
+               )}
             </div>
           </div>
         </div>
